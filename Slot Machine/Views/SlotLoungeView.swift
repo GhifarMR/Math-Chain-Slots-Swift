@@ -1,0 +1,675 @@
+import SwiftUI
+
+struct SlotLoungeView: View {
+    @Bindable var appState: AppState
+    @Namespace private var gridNamespace
+    @State private var gambleInput: String = ""
+    @FocusState private var isGambleInputFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 14) {
+            // Top HUD: Machine Stage badge, Heat Meter, Active Buffs Rings
+            topTelemetryBar
+
+            // Main Slot Chassis
+            ZStack {
+                slotChassisGrid
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if let gamble = appState.activeGambleHash {
+                    gambleHashOverlay(gamble)
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
+                }
+            }
+
+            // Bottom Deck: Chip Hardware Slots + Bet & Spin Controls
+            HStack(spacing: 14) {
+                chipDeckBar
+                controlsPanel
+            }
+            .frame(height: 112)
+        }
+        .sheet(isPresented: $appState.showPaytableSheet) {
+            PaytableInfoSheet(appState: appState)
+        }
+        .onChange(of: appState.activeGambleHash?.id) { _, newValue in
+            if newValue != nil {
+                gambleInput = ""
+                isGambleInputFocused = true
+            }
+        }
+    }
+
+    // MARK: - Top Telemetry (Stage, Heat Meter, Active Buffs HUD)
+    private var topTelemetryBar: some View {
+        let spec = MachineStageSpec.spec(for: appState.profile.gridStage)
+        return HStack(spacing: 12) {
+            // Machine Stage Card
+            HStack(spacing: 10) {
+                Image(systemName: "square.grid.3x3.topleft.filled")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(appState.profile.activeTheme.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Stage \(spec.stage): \(spec.name)")
+                        .font(.subheadline.weight(.bold))
+                    Text("\(spec.columns)×\(spec.rows) • \(spec.paylineSummary)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .glassPanel(cornerRadius: 14, material: .regularMaterial)
+
+            // Heat Meter -> Overdrive Fever
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Label(
+                        appState.boosterManager.isFeverActive
+                            ? "OVERDRIVE FEVER \(Int(appState.boosterManager.feverMultiplier))×"
+                            : "Heat Meter",
+                        systemImage: "flame.fill"
+                    )
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(appState.boosterManager.isFeverActive ? .orange : .primary)
+
+                    Spacer()
+
+                    Text(
+                        appState.boosterManager.isFeverActive
+                            ? "\(Int(ceil(appState.boosterManager.feverRemaining)))s"
+                            : "\(Int(appState.profile.heatMeter * 100))%"
+                    )
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+
+                GeometryReader { geo in
+                    let fill = appState.boosterManager.isFeverActive
+                        ? appState.boosterManager.feverProgress
+                        : appState.profile.heatMeter
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.12))
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: appState.boosterManager.isFeverActive
+                                        ? [.yellow, .orange, .red]
+                                        : [.cyan, .orange],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(width: max(8, geo.size.width * fill))
+                            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: fill)
+                    }
+                }
+                .frame(height: 8)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .frame(width: 240)
+            .glassPanel(
+                cornerRadius: 14,
+                material: .regularMaterial,
+                borderColor: appState.boosterManager.isFeverActive ? .orange.opacity(0.7) : .white.opacity(0.22)
+            )
+
+            // Active Buffs HUD
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if appState.boosterManager.isFeverActive {
+                        CircularCountdownRing(
+                            title: "Fever \(Int(appState.boosterManager.feverMultiplier))×",
+                            remaining: appState.boosterManager.feverRemaining,
+                            progress: appState.boosterManager.feverProgress,
+                            tint: .orange,
+                            systemImage: "flame.fill",
+                            isPaused: appState.boosterManager.isPaused
+                        )
+                    }
+
+                    ForEach(appState.boosterManager.sortedActiveBoosters) { booster in
+                        CircularCountdownRing(
+                            title: booster.title,
+                            remaining: booster.remaining,
+                            progress: booster.progress,
+                            tint: colorForBoosterCategory(booster.category),
+                            systemImage: iconForBoosterCategory(booster.category),
+                            isPaused: appState.boosterManager.isPaused
+                        )
+                    }
+
+                    if appState.profile.calculusBuffSpinsRemaining > 0 && appState.hasEquippedChip(.calculusChip).active {
+                        HStack(spacing: 5) {
+                            Image(systemName: "function")
+                                .foregroundStyle(.orange)
+                            Text("Wild+ (\(appState.profile.calculusBuffSpinsRemaining))")
+                                .font(.caption2.weight(.bold))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .glassPanel(cornerRadius: 12, material: .regularMaterial, borderColor: .orange.opacity(0.5))
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            // Encrypted Tile Indicator & Key Button
+            if appState.profile.encryptedTileCount > 0 {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.shield.fill")
+                        .foregroundStyle(.cyan)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(appState.profile.encryptedTileCount) Encrypted Tile(s)")
+                            .font(.caption.weight(.bold))
+                        Text("\(appState.profile.blocksTowardNextDecrypt)/\(appState.profile.blocksRequiredPerDecrypt) blocks to decrypt")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    if appState.profile.decryptionKeys > 0 {
+                        Button("Use Key (\(appState.profile.decryptionKeys))") {
+                            appState.decryptTileWithKey()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.mini)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .glassPanel(cornerRadius: 12, material: .regularMaterial, borderColor: .cyan.opacity(0.45))
+            }
+
+            // Info Paytable Button
+            Button {
+                appState.showPaytableSheet = true
+            } label: {
+                Image(systemName: "info.circle.fill")
+                    .font(.system(size: 18))
+                    .frame(width: 34, height: 34)
+            }
+            .buttonStyle(.plain)
+            .glassPanel(cornerRadius: 11, material: .regularMaterial)
+            .help("Paytable, RTP & Stage Mechanics")
+        }
+    }
+
+    // MARK: - Slot Machine Chassis Grid
+    private var slotChassisGrid: some View {
+        let spec = MachineStageSpec.spec(for: appState.profile.gridStage)
+        let cols = spec.columns
+        let rows = spec.rows
+
+        return VStack(spacing: 12) {
+            // Win Banner / Cascade Indicator
+            HStack {
+                if let cascade = appState.activeCascadeBadge {
+                    Label(cascade, systemImage: "arrow.down.circle.fill")
+                        .font(.caption.weight(.black))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Color.cyan.opacity(0.24), in: Capsule())
+                        .foregroundStyle(.cyan)
+                }
+
+                Spacer()
+
+                if let banner = appState.lastWinBanner {
+                    Text(banner)
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 5)
+                        .background(Color.yellow.opacity(0.22), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.yellow.opacity(0.65), lineWidth: 1))
+                        .foregroundStyle(.yellow)
+                        .transition(.scale.combined(with: .opacity))
+                } else if appState.isSpinning {
+                    Text(appState.nearMissReelIndex != nil ? "NEAR MISS — INCOMING..." : "VERIFYING REELS...")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(appState.nearMissReelIndex != nil ? .orange : .secondary)
+                } else {
+                    Text(spec.mechanicSummary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+            }
+            .frame(height: 28)
+
+            // 120Hz ProMotion Reel Engine
+            TimelineView(.animation(minimumInterval: 1.0 / 120.0, paused: !appState.isSpinning)) { timeline in
+                let now = timeline.date
+                HStack(spacing: cols == 5 ? 12 : 16) {
+                    ForEach(0..<cols, id: \.self) { col in
+                        reelColumnView(col: col, rows: rows, cols: cols, now: now)
+                    }
+                }
+            }
+            .padding(18)
+            .glassPanel(
+                cornerRadius: 24,
+                material: .ultraThinMaterial,
+                borderColor: appState.boosterManager.isFeverActive ? .orange.opacity(0.65) : .white.opacity(0.28),
+                borderWidth: 1.2
+            )
+            .animation(.interpolatingSpring(stiffness: 180, damping: 20), value: appState.profile.gridStage)
+        }
+        .padding(18)
+        .glassPanel(cornerRadius: 26, material: .regularMaterial)
+    }
+
+    private func reelColumnView(col: Int, rows: Int, cols: Int, now: Date) -> some View {
+        let stopDate = col < appState.reelStopDates.count ? appState.reelStopDates[col] : now
+        let isColumnSpinning = appState.isSpinning && now < stopDate
+        let isNearMissSpotlight = isColumnSpinning && appState.nearMissReelIndex == col
+        let timeDelta = now.timeIntervalSince(appState.spinStartTime)
+
+        return VStack(spacing: cols == 5 ? 10 : 12) {
+            ForEach(0..<rows, id: \.self) { row in
+                let isDecrypted = appState.profile.isTileDecrypted(col: col, row: row)
+                let pos = GridPosition(col: col, row: row)
+                let isWinner = !appState.isSpinning && appState.winningPositions.contains(pos)
+                let isCenterOverclock = appState.profile.gridStage >= 3 && col == 1 && row == 1
+                let isJumboTile = isPartOfJumbo(pos: pos)
+
+                let symbolToShow: SlotSymbol = {
+                    if isColumnSpinning {
+                        let speed = isNearMissSpotlight ? 22.0 : 16.0
+                        let cycleIdx = Int((timeDelta * speed) + Double(col * 3 + row)) % SlotSymbol.allCases.count
+                        return SlotSymbol.allCases[abs(cycleIdx)]
+                    }
+                    if col < appState.displayedGrid.count && row < appState.displayedGrid[col].count {
+                        return appState.displayedGrid[col][row]
+                    }
+                    return .cherry
+                }()
+
+                let reelOffsetY: CGFloat = isColumnSpinning
+                    ? CGFloat(sin(timeDelta * 36.0 + Double(col)) * 7.0)
+                    : 0.0
+
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(
+                                    isWinner
+                                        ? Color.yellow.opacity(0.22)
+                                        : (isCenterOverclock ? Color.cyan.opacity(0.08) : Color.clear)
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(
+                                    isWinner
+                                        ? Color.yellow
+                                        : (isNearMissSpotlight
+                                            ? Color.orange
+                                            : (isJumboTile ? Color.purple : (isCenterOverclock ? Color.cyan.opacity(0.65) : Color.white.opacity(0.22)))),
+                                    lineWidth: isWinner || isNearMissSpotlight ? 2.2 : 1.0
+                                )
+                        )
+
+                    if isDecrypted {
+                        SymbolTileBadge(symbol: symbolToShow, compact: cols == 5)
+                            .offset(y: reelOffsetY)
+                            .scaleEffect(isWinner ? 1.08 : 1.0)
+                            .animation(.interpolatingSpring(stiffness: 260, damping: 16), value: isWinner)
+                    } else {
+                        VStack(spacing: 4) {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(.cyan)
+                            Text("ENCRYPTED")
+                                .font(.system(size: 9, weight: .heavy))
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.regularMaterial.opacity(0.85), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+
+                    if isCenterOverclock && isDecrypted {
+                        Text("2× CORE")
+                            .font(.system(size: 8, weight: .black))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.cyan.opacity(0.30), in: Capsule())
+                            .foregroundStyle(.cyan)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                            .padding(6)
+                    }
+
+                    if isJumboTile && isDecrypted && !appState.isSpinning {
+                        Text("2×2")
+                            .font(.system(size: 8, weight: .black))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.purple.opacity(0.32), in: Capsule())
+                            .foregroundStyle(.purple)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .padding(6)
+                    }
+                }
+                .matchedGeometryEffect(id: "slot-cell-\(col)-\(row)", in: gridNamespace)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minHeight: rows == 1 ? 150 : 88)
+            }
+        }
+        .padding(4)
+        .background {
+            if isNearMissSpotlight {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Color.orange.opacity(0.14))
+                    .shadow(color: .orange.opacity(0.45), radius: 14)
+            }
+        }
+    }
+
+    private func isPartOfJumbo(pos: GridPosition) -> Bool {
+        guard let origin = appState.activeJumboOrigin else { return false }
+        return (pos.col == origin.col || pos.col == origin.col + 1)
+            && (pos.row == origin.row || pos.row == origin.row + 1)
+    }
+
+    // MARK: - Bottom Chip Deck Bar & Controls
+    private var chipDeckBar: some View {
+        let capacity = appState.profile.chipDeckCapacity
+        let equipped = appState.equippedChips
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Chip Deck (\(equipped.count)/\(capacity))", systemImage: "memorychip")
+                    .font(.caption.weight(.bold))
+                Spacer()
+                Button("Manage") {
+                    appState.selectedTab = .techStore
+                }
+                .buttonStyle(.plain)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(appState.profile.activeTheme.accentColor)
+            }
+
+            HStack(spacing: 8) {
+                ForEach(0..<capacity, id: \.self) { slotIdx in
+                    let chip = equipped.first { $0.equippedSlotIndex == slotIdx }
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.white.opacity(0.06))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(
+                                        chip?.isPrismatic == true ? Color.purple.opacity(0.8) : Color.white.opacity(0.18),
+                                        lineWidth: chip?.isPrismatic == true ? 1.5 : 1
+                                    )
+                            )
+
+                        if let chip {
+                            VStack(spacing: 3) {
+                                Image(systemName: chip.kind.systemImage)
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(chip.kind.tintColor)
+                                Text(chip.kind.title.replacingOccurrences(of: " Chip", with: ""))
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .lineLimit(1)
+                                if chip.isPrismatic {
+                                    Text("PRISMATIC")
+                                        .font(.system(size: 7, weight: .black))
+                                        .foregroundStyle(.purple)
+                                }
+                            }
+                            .padding(4)
+                            .help(chip.kind.effectDescription(prismatic: chip.isPrismatic))
+                        } else {
+                            Text("EMPTY")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: 420)
+        .glassPanel(cornerRadius: 18, material: .regularMaterial)
+    }
+
+    private var controlsPanel: some View {
+        HStack(spacing: 16) {
+            // Wager Controls
+            VStack(alignment: .leading, spacing: 6) {
+                Text("WAGER (Max \(Int(appState.maxBetLimit)))")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 8) {
+                    Button {
+                        appState.adjustBet(delta: -1)
+                    } label: {
+                        Image(systemName: "minus")
+                            .frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(appState.isSpinning)
+
+                    Text("\(Int(appState.currentBet)) HC")
+                        .font(.system(size: 17, weight: .heavy, design: .rounded).monospacedDigit())
+                        .frame(minWidth: 74)
+
+                    Button {
+                        appState.adjustBet(delta: 1)
+                    } label: {
+                        Image(systemName: "plus")
+                            .frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(appState.isSpinning)
+
+                    Button("Max Bet") {
+                        appState.setMaxBet()
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(appState.isSpinning)
+                }
+            }
+
+            Divider()
+
+            // Synergy Consumable Toggles
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(isOn: $appState.useFreeSpinTicket) {
+                    Label("Free Spin (\(appState.profile.freeSpinTickets))", systemImage: "ticket.fill")
+                        .font(.caption.weight(.semibold))
+                }
+                .toggleStyle(.checkbox)
+                .disabled(appState.profile.freeSpinTickets == 0 || appState.isSpinning)
+
+                Toggle(isOn: $appState.useMultiplierOrb) {
+                    Label("2× Orb (\(appState.profile.multiplierOrbs))", systemImage: "circle.hexagongrid.fill")
+                        .font(.caption.weight(.semibold))
+                }
+                .toggleStyle(.checkbox)
+                .disabled(appState.profile.multiplierOrbs == 0 || appState.isSpinning)
+            }
+
+            Spacer()
+
+            // Primary SPIN Button (Spacebar)
+            Button {
+                appState.spin()
+            } label: {
+                VStack(spacing: 2) {
+                    Text(appState.isSpinning ? "SPINNING" : "SPIN")
+                        .font(.system(size: 20, weight: .black, design: .rounded))
+                    Text("Spacebar")
+                        .font(.system(size: 10, weight: .semibold))
+                        .opacity(0.8)
+                }
+                .frame(width: 158, height: 68)
+                .background(
+                    LinearGradient(
+                        colors: appState.boosterManager.isFeverActive
+                            ? [.orange, .red]
+                            : [appState.profile.activeTheme.accentColor, .indigo],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                )
+                .foregroundStyle(.white)
+                .shadow(color: appState.profile.activeTheme.accentColor.opacity(0.45), radius: 10, y: 4)
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.space, modifiers: [])
+            .disabled(appState.isSpinning || appState.activeGambleHash != nil)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .glassPanel(cornerRadius: 18, material: .regularMaterial)
+    }
+
+    // MARK: - Gamble Hash (7-Second Double or Nothing Overlay)
+    private func gambleHashOverlay(_ gamble: GambleHashState) -> some View {
+        VStack(spacing: 14) {
+            HStack {
+                Label("GAMBLE HASH — DOUBLE OR NOTHING", systemImage: "bolt.shield.fill")
+                    .font(.headline.weight(.black))
+                    .foregroundStyle(.yellow)
+                Spacer()
+                Text(String(format: "%.1fs", gamble.secondsRemaining))
+                    .font(.title3.weight(.black).monospacedDigit())
+                    .foregroundStyle(gamble.secondsRemaining < 2.5 ? .red : .orange)
+            }
+
+            Text("Win at stake: \(Int(gamble.originalWin)) HC → Double to \(Int(gamble.originalWin * 2)) HC (or forfeit 50%)")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            Text(gamble.problem.prompt)
+                .font(.system(size: 24, weight: .bold, design: .monospaced))
+                .padding(.vertical, 10)
+                .padding(.horizontal, 18)
+                .glassPanel(cornerRadius: 14, material: .regularMaterial)
+
+            HStack(spacing: 12) {
+                TextField("Integer Answer", text: $gambleInput)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.title3.monospacedDigit())
+                    .frame(width: 170)
+                    .focused($isGambleInputFocused)
+                    .onSubmit {
+                        appState.submitGambleHashAnswer(gambleInput)
+                    }
+
+                Button("Verify 2×") {
+                    appState.submitGambleHashAnswer(gambleInput)
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button("Keep Win") {
+                    appState.declineGambleHash()
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: 500)
+        .glassPanel(cornerRadius: 22, material: .thickMaterial, borderColor: .yellow.opacity(0.75), borderWidth: 1.5)
+    }
+
+    private func colorForBoosterCategory(_ category: BoosterType.Category) -> Color {
+        switch category {
+        case .autoSpin: return .cyan
+        case .overclock2x: return .yellow
+        case .surge3x: return .orange
+        case .luckyAlgorithm: return .purple
+        }
+    }
+
+    private func iconForBoosterCategory(_ category: BoosterType.Category) -> String {
+        switch category {
+        case .autoSpin: return "arrow.trianglehead.2.clockwise.rotate.90"
+        case .overclock2x: return "bolt.fill"
+        case .surge3x: return "flame.fill"
+        case .luckyAlgorithm: return "sparkles"
+        }
+    }
+}
+
+struct PaytableInfoSheet: View {
+    let appState: AppState
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Paytable & Odds")
+                        .font(.title2.weight(.bold))
+                    Text("Cryptographically fair SystemRandomNumberGenerator • Current RTP: \(String(format: "%.2f%%", appState.effectiveRTPPercent))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    // Grid Evolution Summary
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Grid Evolution Stages")
+                            .font(.headline)
+                        ForEach(1...4, id: \.self) { stage in
+                            let spec = MachineStageSpec.spec(for: stage)
+                            HStack {
+                                Text("Stage \(stage): \(spec.name) (\(spec.columns)×\(spec.rows))")
+                                    .font(.subheadline.weight(stage == appState.profile.gridStage ? .bold : .regular))
+                                Spacer()
+                                Text(spec.mechanicSummary)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(8)
+                            .background(
+                                stage == appState.profile.gridStage ? Color.cyan.opacity(0.15) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 8)
+                            )
+                        }
+                    }
+
+                    Divider()
+
+                    Text("Symbol Payouts (3-of-a-kind base multiplier; 4× = 2.5×, 5× = 6.0×)")
+                        .font(.headline)
+
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 185), spacing: 10)], spacing: 10) {
+                        ForEach(SlotSymbol.allCases) { sym in
+                            HStack(spacing: 10) {
+                                SymbolTileBadge(symbol: sym, compact: true)
+                                    .frame(width: 44)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(sym.displayName)
+                                        .font(.subheadline.weight(.bold))
+                                    Text("\(sym.rarity.rawValue) • \(String(format: "%.1f×", sym.threeOfAKindMultiplier))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(8)
+                            .glassPanel(cornerRadius: 10, material: .regularMaterial)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(22)
+        .frame(width: 660, height: 520)
+    }
+}
