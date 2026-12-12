@@ -37,52 +37,7 @@ struct CompactPiPView: View {
                     .buttonStyle(.plain)
                 }
 
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("BALANCE")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.secondary)
-                        Text("\(Int(appState.profile.credits).formatted()) HC")
-                            .font(.system(size: 20, weight: .black, design: .rounded).monospacedDigit())
-                            .foregroundStyle(.yellow)
-                        if appState.lastWinAmount > 0 {
-                            Text("Last Win: +\(Int(appState.lastWinAmount)) HC")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.green)
-                        }
-                    }
-
-                    Spacer()
-
-                    if let autoState = appState.boosterManager.activeBoosters[.autoSpin] {
-                        CircularCountdownRing(
-                            title: "Auto-Spin",
-                            remaining: autoState.remaining,
-                            progress: autoState.progress,
-                            tint: .cyan,
-                            systemImage: "arrow.trianglehead.2.clockwise.rotate.90",
-                            isPaused: appState.boosterManager.isPaused
-                        )
-                    } else if appState.boosterManager.isFeverActive {
-                        CircularCountdownRing(
-                            title: "Fever \(Int(appState.boosterManager.feverMultiplier))×",
-                            remaining: appState.boosterManager.feverRemaining,
-                            progress: appState.boosterManager.feverProgress,
-                            tint: .orange,
-                            systemImage: "flame.fill",
-                            isPaused: appState.boosterManager.isPaused
-                        )
-                    } else {
-                        Button {
-                            appState.spin()
-                        } label: {
-                            Label("Spin", systemImage: "play.fill")
-                                .font(.caption.weight(.bold))
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(appState.isSpinning)
-                    }
-                }
+                PiPTelemetryContent(appState: appState)
             }
             .padding(14)
             .glassPanel(cornerRadius: 16, material: .ultraThinMaterial)
@@ -90,6 +45,59 @@ struct CompactPiPView: View {
         }
         .frame(width: 330, height: 178)
         .background(FloatingWindowAccessor())
+    }
+}
+
+private struct PiPTelemetryContent: View {
+    let appState: AppState
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("BALANCE")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                Text("\(Int(appState.profile.credits).formatted()) HC")
+                    .font(.system(size: 20, weight: .black, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.yellow)
+                if appState.lastWinAmount > 0 {
+                    Text("Last Win: +\(Int(appState.lastWinAmount)) HC")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.green)
+                }
+            }
+
+            Spacer()
+
+            if let autoState = appState.boosterManager.activeBoosters[.autoSpin] {
+                CircularCountdownRing(
+                    title: "Auto-Spin",
+                    remaining: autoState.remaining,
+                    progress: autoState.progress,
+                    tint: .cyan,
+                    systemImage: "arrow.trianglehead.2.clockwise.rotate.90",
+                    isPaused: appState.boosterManager.isPaused
+                )
+            } else if appState.boosterManager.isFeverActive {
+                CircularCountdownRing(
+                    title: "Fever \(Int(appState.boosterManager.feverMultiplier))×",
+                    remaining: appState.boosterManager.feverRemaining,
+                    progress: appState.boosterManager.feverProgress,
+                    tint: .orange,
+                    systemImage: "flame.fill",
+                    isPaused: appState.boosterManager.isPaused
+                )
+            } else {
+                Button {
+                    appState.spin()
+                } label: {
+                    Label("Spin", systemImage: "play.fill")
+                        .font(.caption.weight(.bold))
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(appState.isSpinning)
+            }
+        }
     }
 }
 

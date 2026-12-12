@@ -140,9 +140,8 @@ struct LedgerAnalyticsView: View {
                             Spacer()
                         }
                         .padding(9)
-                        .glassPanel(
+                        .innerGlassCard(
                             cornerRadius: 12,
-                            material: .regularMaterial,
                             borderColor: active ? theme.accentColor : Color.white.opacity(0.18),
                             borderWidth: active ? 1.5 : 1.0
                         )
@@ -340,7 +339,7 @@ struct LedgerAnalyticsView: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
-                        .glassPanel(cornerRadius: 10, material: .regularMaterial)
+                        .innerGlassCard(cornerRadius: 10)
                     }
                 }
             }

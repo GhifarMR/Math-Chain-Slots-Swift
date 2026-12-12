@@ -7,11 +7,7 @@ struct MainContainerView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            DynamicMeshBackdrop(
-                theme: appState.profile.activeTheme,
-                isFeverActive: appState.boosterManager.isFeverActive,
-                isBossActive: appState.selectedTab == .mathMiner && appState.isFirewallBossActive
-            )
+            BackdropStageLayer(appState: appState)
 
             VStack(spacing: 14) {
                 topNavigationHeader
@@ -71,35 +67,7 @@ struct MainContainerView: View {
 
     private var topNavigationHeader: some View {
         HStack(spacing: 14) {
-            // Brand + Level pill
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(appState.profile.activeTheme.accentColor.opacity(0.22))
-                    Image(systemName: "die.face.5.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(appState.profile.activeTheme.accentColor)
-                }
-                .frame(width: 34, height: 34)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("MathChain Slots")
-                        .font(.headline.weight(.bold))
-                    HStack(spacing: 6) {
-                        Text("Lv.\(appState.profile.level)")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
-                        if appState.profile.genesisCores > 0 {
-                            Label("\(appState.profile.genesisCores)", systemImage: "diamond.circle.fill")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.yellow)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .glassPanel(cornerRadius: 14, material: .regularMaterial)
+            BrandLevelBadge(profile: appState.profile)
 
             Spacer()
 
@@ -140,43 +108,7 @@ struct MainContainerView: View {
 
             Spacer()
 
-            // Live Economy & Cross-Loop Inventory HUD
-            HStack(spacing: 12) {
-                HStack(spacing: 5) {
-                    Image(systemName: "wand.and.stars")
-                        .foregroundStyle(.cyan)
-                    Text("\(appState.profile.quantumHacks)")
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                }
-                .help("Quantum Hacks (instant block shatter in Math Miner)")
-
-                HStack(spacing: 5) {
-                    Image(systemName: "ticket.fill")
-                        .foregroundStyle(.mint)
-                    Text("\(appState.profile.freeSpinTickets)")
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                }
-                .help("Free Spin Tickets")
-
-                Divider()
-                    .frame(height: 18)
-
-                HStack(spacing: 6) {
-                    Image(systemName: "bitcoinsign.circle.fill")
-                        .foregroundStyle(.yellow)
-                        .font(.system(size: 16))
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text("\(Int(appState.profile.credits).formatted()) HC")
-                            .font(.system(size: 15, weight: .heavy, design: .rounded).monospacedDigit())
-                        Text("Stage \(appState.profile.gridStage) • RTP \(String(format: "%.1f%%", appState.effectiveRTPPercent))")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .glassPanel(cornerRadius: 14, material: .regularMaterial, borderColor: .yellow.opacity(0.32))
+            CreditBalanceHUD(appState: appState)
         }
     }
 
@@ -239,5 +171,103 @@ private struct AudioControlPopoverView: View {
         }
         .padding(16)
         .frame(width: 260)
+    }
+}
+
+private struct BackdropStageLayer: View {
+    let appState: AppState
+
+    var body: some View {
+        DynamicMeshBackdrop(
+            theme: appState.profile.activeTheme,
+            isFeverActive: appState.boosterManager.isFeverActive,
+            isBossActive: appState.selectedTab == .mathMiner && appState.isFirewallBossActive
+        )
+    }
+}
+
+private struct BrandLevelBadge: View {
+    let profile: PlayerProfile
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(profile.activeTheme.accentColor.opacity(0.22))
+                Image(systemName: "die.face.5.fill")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(profile.activeTheme.accentColor)
+            }
+            .frame(width: 34, height: 34)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("MathChain Slots")
+                    .font(.headline.weight(.bold))
+                HStack(spacing: 6) {
+                    Text("Lv.\(profile.level)")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+                    if profile.genesisCores > 0 {
+                        Label("\(profile.genesisCores)", systemImage: "diamond.circle.fill")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.yellow)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .glassPanel(cornerRadius: 14, material: .regularMaterial)
+    }
+}
+
+private struct CreditBalanceHUD: View {
+    let appState: AppState
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 5) {
+                Image(systemName: "wand.and.stars")
+                    .foregroundStyle(.cyan)
+                Text("\(appState.profile.quantumHacks)")
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+            }
+            .help("Quantum Hacks (instant block shatter in Math Miner)")
+
+            HStack(spacing: 5) {
+                Image(systemName: "ticket.fill")
+                    .foregroundStyle(.mint)
+                Text("\(appState.profile.freeSpinTickets)")
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+            }
+            .help("Free Spin Tickets")
+
+            Divider()
+                .frame(height: 18)
+
+            CreditBalanceBadge(appState: appState)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .glassPanel(cornerRadius: 14, material: .regularMaterial, borderColor: .yellow.opacity(0.32))
+    }
+}
+
+struct CreditBalanceBadge: View {
+    let appState: AppState
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "bitcoinsign.circle.fill")
+                .foregroundStyle(.yellow)
+                .font(.system(size: 16))
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("\(Int(appState.profile.credits).formatted()) HC")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded).monospacedDigit())
+                Text("Stage \(appState.profile.gridStage) • RTP \(String(format: "%.1f%%", appState.effectiveRTPPercent))")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }

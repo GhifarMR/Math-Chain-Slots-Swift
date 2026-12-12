@@ -62,6 +62,8 @@ final class AppState {
     var activeCascadeBadge: String? = nil
     var lastWinAmount: Double = 0
     var lastWinBanner: String? = nil
+    var lastWinBurstDate: Date? = nil
+    var lastWinBurstIsBig: Bool = false
     var useFreeSpinTicket: Bool = false
     var useMultiplierOrb: Bool = false
     var showPaytableSheet: Bool = false
@@ -347,7 +349,10 @@ final class AppState {
                 displayedGrid = firstGrid
             }
             audioManager.playReelLock(reelIndex: col)
-            performHaptic(.generic)
+            HapticManager.shared.triggerImportantEvent(
+                .alignment,
+                isAutoSpinning: boosterManager.isAutoSpinActive
+            )
         }
 
         nearMissReelIndex = nil
@@ -378,7 +383,13 @@ final class AppState {
             let ratio = outcome.totalPayout / max(1.0, wager)
             let tier: WinAudioTier = ratio >= 25 ? .jackpot : (ratio >= 10 ? .big : (ratio >= 3 ? .medium : .small))
             audioManager.playWinCelebration(tier: tier)
-            performHaptic(.levelChange)
+            lastWinBurstDate = Date()
+            lastWinBurstIsBig = ratio >= 5.0
+            HapticManager.shared.triggerImportantEvent(
+                .levelChange,
+                isAutoSpinning: boosterManager.isAutoSpinActive,
+                bypassAutoSpinSuppression: outcome.triggeredBigWin
+            )
 
             if let firstWin = outcome.steps.first?.wins.first {
                 lastWinBanner = "\(firstWin.lineName) • +\(Int(outcome.totalPayout)) HC"
@@ -435,6 +446,7 @@ final class AppState {
                 let feverMult = Double(Int.random(in: 2...10, using: &rng))
                 boosterManager.activateFever(multiplier: feverMult)
                 audioManager.playFeverActivate()
+                HapticManager.shared.triggerImportantEvent(.levelChange, bypassAutoSpinSuppression: true)
                 pushToast(
                     title: "OVERDRIVE FEVER!",
                     subtitle: "\(Int(feverMult))× Global Multiplier active for 45s",
@@ -489,7 +501,9 @@ final class AppState {
             lastWinAmount += state.originalWin
             lastWinBanner = "GAMBLE HASH DOUBLED! +\(Int(state.originalWin * 2)) HC"
             audioManager.playWinCelebration(tier: .jackpot)
-            performHaptic(.levelChange)
+            lastWinBurstDate = Date()
+            lastWinBurstIsBig = true
+            HapticManager.shared.triggerImportantEvent(.levelChange)
             pushToast(
                 title: "Hash Verified! 2×",
                 subtitle: "Doubled payout to +\(Int(state.originalWin * 2)) HC",
@@ -637,7 +651,6 @@ final class AppState {
             mathFeedbackMessage = "Hash mismatch — try again or Esc to skip"
             mathFeedbackIsPositive = false
             mathInputText = ""
-            performHaptic(.alignment)
         }
     }
 
@@ -679,7 +692,7 @@ final class AppState {
             if bossLayerIndex < 2 {
                 bossLayerIndex += 1
                 audioManager.playCrystalFracture(layer: bossLayerIndex)
-                performHaptic(.alignment)
+                HapticManager.shared.triggerImportantEvent(.alignment)
                 let bossTier = MathTier(rawValue: min(selectedMathTier.rawValue + 1, 5)) ?? selectedMathTier
                 currentProblem = mathEngine.generateProblem(
                     tier: bossTier,
@@ -712,7 +725,7 @@ final class AppState {
 
                 audioManager.playCrystalShatter()
                 audioManager.playWinCelebration(tier: .big)
-                performHaptic(.levelChange)
+                HapticManager.shared.triggerImportantEvent(.levelChange)
                 mathFeedbackMessage = "FIREWALL BOSS DEFEATED! +\(Int(bossCredits)) HC + Chip + Key!"
                 mathFeedbackIsPositive = true
                 loadNextMathProblem()
@@ -774,7 +787,7 @@ final class AppState {
         recordLedgerEntry(problem: problem, duration: duration, credits: earnedCredits, xp: earnedXP, status: .verified)
 
         audioManager.playCrystalShatter()
-        performHaptic(.generic)
+        HapticManager.shared.triggerImportantEvent(.generic)
 
         mathFeedbackMessage = "Block Shattered! +\(Int(earnedCredits)) HC (\(String(format: "%.1f", duration))s)"
         mathFeedbackIsPositive = true
@@ -869,6 +882,7 @@ final class AppState {
         profile.credits -= booster.cost
         boosterManager.activateBooster(booster)
         audioManager.playWinCelebration(tier: .small)
+        HapticManager.shared.triggerImportantEvent(.generic)
         pushToast(title: "Activated \(booster.shortName)", subtitle: booster.description, systemImage: booster.systemImage, tint: booster.tintColor)
         saveContext()
     }
@@ -917,6 +931,7 @@ final class AppState {
         }
 
         audioManager.playWinCelebration(tier: .medium)
+        HapticManager.shared.triggerImportantEvent(.generic)
         saveContext()
     }
 
@@ -943,6 +958,7 @@ final class AppState {
         profile.credits -= cost
         let kind = grantRandomChipDrop()
         audioManager.playWinCelebration(tier: .small)
+        HapticManager.shared.triggerImportantEvent(.generic)
         pushToast(title: "Fabricated \(kind.title)", subtitle: "Equip or fuse 3 identical chips into Prismatic", systemImage: kind.systemImage, tint: kind.tintColor)
         saveContext()
     }
@@ -1006,7 +1022,7 @@ final class AppState {
 
         audioManager.playCrystalShatter()
         audioManager.playWinCelebration(tier: .big)
-        performHaptic(.levelChange)
+        HapticManager.shared.triggerImportantEvent(.levelChange)
         pushToast(
             title: "PRISMATIC FUSION!",
             subtitle: "Created Prismatic \(kind.title) with 2× passive effects",
@@ -1048,7 +1064,7 @@ final class AppState {
         loadNextMathProblem()
 
         audioManager.playFeverActivate()
-        performHaptic(.levelChange)
+        HapticManager.shared.triggerImportantEvent(.levelChange)
         pushToast(
             title: "HARD FORK COMPLETE!",
             subtitle: "+\(earnedCores) Genesis Core(s) forged! Permanent RTP & XP boosted",
@@ -1081,15 +1097,12 @@ final class AppState {
         profile.unlockedThemesRaw.append(theme.rawValue)
         profile.activeThemeID = theme.rawValue
         audioManager.playWinCelebration(tier: .medium)
+        HapticManager.shared.triggerImportantEvent(.generic)
         pushToast(title: "Theme Unlocked", subtitle: theme.displayName, systemImage: "paintbrush.fill", tint: theme.accentColor)
         saveContext()
     }
 
-    // MARK: - Haptics & Toasts
-    func performHaptic(_ pattern: NSHapticFeedbackManager.FeedbackPattern) {
-        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
-    }
-
+    // MARK: - Toasts
     func pushToast(title: String, subtitle: String, systemImage: String, tint: Color) {
         let notice = ToastNotice(title: title, subtitle: subtitle, systemImage: systemImage, tint: tint)
         activeToast = notice

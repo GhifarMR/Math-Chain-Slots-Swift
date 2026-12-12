@@ -6,7 +6,7 @@ struct DynamicMeshBackdrop: View {
     let isBossActive: Bool
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             let driftX = Float(sin(t * 0.25) * 0.08)
             let driftY = Float(cos(t * 0.21) * 0.08)
@@ -138,7 +138,57 @@ struct GlassPanelModifier: ViewModifier {
     }
 }
 
+/// Static Metal-cached background for inner cards. Avoids nested WindowServer Gaussian blurs
+/// and drop shadows while preserving crisp translucent depth and 1px specular borders.
+struct GlassCardBackground: View {
+    var cornerRadius: CGFloat = 14
+    var fillColor: Color = Color(red: 0.08, green: 0.13, blue: 0.22).opacity(0.60)
+    var borderColor: Color = .white.opacity(0.18)
+    var borderWidth: CGFloat = 1.0
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(fillColor)
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                borderColor,
+                                borderColor.opacity(0.32),
+                                Color.white.opacity(0.04)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: borderWidth
+                    )
+            )
+            .drawingGroup()
+    }
+}
+
+struct InnerGlassCardModifier: ViewModifier {
+    var cornerRadius: CGFloat = 14
+    var fillColor: Color = Color(red: 0.08, green: 0.13, blue: 0.22).opacity(0.60)
+    var borderColor: Color = .white.opacity(0.18)
+    var borderWidth: CGFloat = 1.0
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                GlassCardBackground(
+                    cornerRadius: cornerRadius,
+                    fillColor: fillColor,
+                    borderColor: borderColor,
+                    borderWidth: borderWidth
+                )
+            }
+    }
+}
+
 extension View {
+    /// Blur + drop shadow reserved strictly for major outer container panels.
     func glassPanel(
         cornerRadius: CGFloat = 18,
         material: Material = .ultraThinMaterial,
@@ -149,6 +199,23 @@ extension View {
             GlassPanelModifier(
                 cornerRadius: cornerRadius,
                 material: material,
+                borderColor: borderColor,
+                borderWidth: borderWidth
+            )
+        )
+    }
+
+    /// Lightweight cached inner card with zero nested blur and zero drop shadow.
+    func innerGlassCard(
+        cornerRadius: CGFloat = 14,
+        fillColor: Color = Color(red: 0.08, green: 0.13, blue: 0.22).opacity(0.60),
+        borderColor: Color = .white.opacity(0.18),
+        borderWidth: CGFloat = 1.0
+    ) -> some View {
+        modifier(
+            InnerGlassCardModifier(
+                cornerRadius: cornerRadius,
+                fillColor: fillColor,
                 borderColor: borderColor,
                 borderWidth: borderWidth
             )
@@ -202,7 +269,7 @@ struct CircularCountdownRing: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .glassPanel(cornerRadius: 12, material: .regularMaterial, borderColor: tint.opacity(0.45))
+        .innerGlassCard(cornerRadius: 12, borderColor: tint.opacity(0.45))
     }
 
     private func formatSeconds(_ seconds: TimeInterval) -> String {

@@ -81,7 +81,7 @@ struct TechStoreView: View {
                         .disabled(!canAfford)
                     }
                     .padding(10)
-                    .glassPanel(cornerRadius: 13, material: .regularMaterial)
+                    .innerGlassCard(cornerRadius: 13)
                 }
             }
         }
@@ -146,7 +146,7 @@ struct TechStoreView: View {
                         }
                     }
                     .padding(12)
-                    .glassPanel(cornerRadius: 14, material: .regularMaterial)
+                    .innerGlassCard(cornerRadius: 14)
                 }
             }
 
@@ -213,9 +213,8 @@ struct TechStoreView: View {
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity)
-                    .glassPanel(
+                    .innerGlassCard(
                         cornerRadius: 13,
-                        material: .regularMaterial,
                         borderColor: ready ? .purple.opacity(0.7) : .white.opacity(0.18)
                     )
                 }
@@ -269,9 +268,8 @@ struct TechStoreView: View {
                             .tint(chip.isEquipped ? .orange : chip.kind.tintColor)
                         }
                         .padding(10)
-                        .glassPanel(
+                        .innerGlassCard(
                             cornerRadius: 14,
-                            material: .regularMaterial,
                             borderColor: chip.isEquipped
                                 ? Color.green.opacity(0.65)
                                 : (chip.isPrismatic ? Color.purple.opacity(0.65) : Color.white.opacity(0.2))

@@ -81,7 +81,7 @@ struct MathMinerView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .glassPanel(cornerRadius: 12, material: .regularMaterial, borderColor: .yellow.opacity(0.45))
+            .innerGlassCard(cornerRadius: 12, borderColor: .yellow.opacity(0.45))
         }
         .padding(8)
         .glassPanel(cornerRadius: 16, material: .regularMaterial)
@@ -114,9 +114,7 @@ struct MathMinerView: View {
                 Spacer()
 
                 if isBoss {
-                    Text(String(format: "%.1fs", appState.bossSecondsRemaining))
-                        .font(.title3.weight(.black).monospacedDigit())
-                        .foregroundStyle(appState.bossSecondsRemaining < 6 ? .red : .orange)
+                    BossCountdownLabel(appState: appState)
                 } else {
                     Text("Blocks to Boss: \(max(0, 25 - appState.profile.blocksSinceLastBoss))")
                         .font(.caption.weight(.semibold))
@@ -139,7 +137,7 @@ struct MathMinerView: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 14)
-                        .glassPanel(cornerRadius: 16, material: .regularMaterial, borderColor: accent.opacity(0.6))
+                        .innerGlassCard(cornerRadius: 16, borderColor: accent.opacity(0.6))
 
                     if let hint = problem?.hintText {
                         Text(hint)
@@ -163,7 +161,7 @@ struct MathMinerView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .frame(width: 230)
-                    .glassPanel(cornerRadius: 13, material: .regularMaterial, borderColor: accent.opacity(0.65))
+                    .innerGlassCard(cornerRadius: 13, borderColor: accent.opacity(0.65))
                     .focused($isAnswerFieldFocused)
                     .onSubmit {
                         appState.submitMathAnswer()
@@ -239,7 +237,7 @@ struct MathMinerView: View {
                 telemetryRow(label: "Blocks Shattered", value: "\(appState.profile.blocksSolvedTotal)", tint: .primary)
             }
             .padding(12)
-            .glassPanel(cornerRadius: 14, material: .regularMaterial)
+            .innerGlassCard(cornerRadius: 14)
 
             // Grid Decryption Quota Card
             VStack(alignment: .leading, spacing: 8) {
@@ -263,7 +261,7 @@ struct MathMinerView: View {
                 }
             }
             .padding(12)
-            .glassPanel(cornerRadius: 14, material: .regularMaterial)
+            .innerGlassCard(cornerRadius: 14)
 
             // Synergy Inventory
             VStack(alignment: .leading, spacing: 8) {
@@ -275,7 +273,7 @@ struct MathMinerView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
-            .glassPanel(cornerRadius: 14, material: .regularMaterial)
+            .innerGlassCard(cornerRadius: 14)
 
             Spacer()
         }
@@ -357,5 +355,15 @@ struct CrystallineBlockCanvas: View {
                 context.stroke(cracks, with: .color(.white.opacity(0.9)), lineWidth: 1.8)
             }
         }
+    }
+}
+
+private struct BossCountdownLabel: View {
+    let appState: AppState
+
+    var body: some View {
+        Text(String(format: "%.1fs", appState.bossSecondsRemaining))
+            .font(.title3.weight(.black).monospacedDigit())
+            .foregroundStyle(appState.bossSecondsRemaining < 6 ? .red : .orange)
     }
 }
