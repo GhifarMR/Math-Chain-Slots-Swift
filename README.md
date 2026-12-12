@@ -7,10 +7,17 @@
 
 ---
 # Screenshot
-<img width="1352" height="925" alt="Screenshot 2026-12-12 at 7 42 07 AM" src="https://github.com/user-attachments/assets/d2520661-9878-4060-8850-bc4482f8b521" />
-<img width="1352" height="925" alt="Screenshot 2026-12-12 at 7 41 57 AM" src="https://github.com/user-attachments/assets/f4a8ed1a-3664-4ff6-9492-9ead8d4f4fe6" />
-<img width="1352" height="925" alt="Screenshot 2026-12-12 at 7 41 50 AM" src="https://github.com/user-attachments/assets/145130fc-e853-4959-8ba8-d68ef1a6a694" />
-<img width="1352" height="925" alt="Screenshot 2026-12-12 at 7 41 44 AM" src="https://github.com/user-attachments/assets/101bec43-8fa0-46b2-9e43-8578f75accc8" />
+
+<table>
+  <tr>
+    <td><img src="https://github.com/user-attachments/assets/6dc2de1a-237e-4685-9e93-a6896976f9c4" width="100%" alt="Screenshot 1"></td>
+    <td><img src="https://github.com/user-attachments/assets/391d184b-e106-42c7-b6bd-3876f8777ac4" width="100%" alt="Screenshot 2"></td>
+  </tr>
+  <tr>
+    <td><img src="https://github.com/user-attachments/assets/d745d74c-635e-4579-8261-cc730a6485f4" width="100%" alt="Screenshot 3"></td>
+    <td><img src="https://github.com/user-attachments/assets/5a98edc4-f184-49b5-9de2-5594ef74b0ab" width="100%" alt="Screenshot 4"></td>
+  </tr>
+</table>
 
 ---
 
