@@ -6,10 +6,6 @@
 **Core Genre:** Incremental Slot Machine × Procedural Math Mining (Proof-of-Work)
 
 ---
-# Introduction
-https://github.com/user-attachments/assets/e53e6aff-0824-4f68-a663-871beda6e431
-
----
 # Screenshot
 
 <table>
