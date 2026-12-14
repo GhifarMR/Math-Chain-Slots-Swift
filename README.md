@@ -6,7 +6,9 @@
 **Core Genre:** Incremental Slot Machine × Procedural Math Mining (Proof-of-Work)
 
 ---
-# Screenshot<img width="2704" height="1850" alt="Screenshot 2026-12-12 at 7 44 16 AM" src="https://github.com/user-attachments/assets/90ecf5e0-f826-4167-8d4c-69bca3fa85da" />
+# Screenshot
+
+<img width="2704" height="1850" alt="Screenshot 2026-12-12 at 7 44 16 AM" src="https://github.com/user-attachments/assets/90ecf5e0-f826-4167-8d4c-69bca3fa85da" />
 
 <img width="2704" height="1850" alt="Screenshot 2026-12-12 at 7 44 43 AM" src="https://github.com/user-attachments/assets/f2b51272-a770-47f6-ab62-18e7588d577e" />
 
