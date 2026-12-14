@@ -6,18 +6,13 @@
 **Core Genre:** Incremental Slot Machine × Procedural Math Mining (Proof-of-Work)
 
 ---
-# Screenshot
+# Screenshot<img width="2704" height="1850" alt="Screenshot 2026-12-12 at 7 44 16 AM" src="https://github.com/user-attachments/assets/90ecf5e0-f826-4167-8d4c-69bca3fa85da" />
 
-<table>
-  <tr>
-    <td><img src="https://github.com/user-attachments/assets/6dc2de1a-237e-4685-9e93-a6896976f9c4" width="100%" alt="Screenshot 1"></td>
-    <td><img src="https://github.com/user-attachments/assets/391d184b-e106-42c7-b6bd-3876f8777ac4" width="100%" alt="Screenshot 2"></td>
-  </tr>
-  <tr>
-    <td><img src="https://github.com/user-attachments/assets/d745d74c-635e-4579-8261-cc730a6485f4" width="100%" alt="Screenshot 3"></td>
-    <td><img src="https://github.com/user-attachments/assets/5a98edc4-f184-49b5-9de2-5594ef74b0ab" width="100%" alt="Screenshot 4"></td>
-  </tr>
-</table>
+<img width="2704" height="1850" alt="Screenshot 2026-12-12 at 7 44 43 AM" src="https://github.com/user-attachments/assets/f2b51272-a770-47f6-ab62-18e7588d577e" />
+
+<img width="2704" height="1850" alt="Screenshot 2026-12-12 at 7 44 37 AM" src="https://github.com/user-attachments/assets/face82d7-db54-4140-aec8-297b86de76ed" />
+
+<img width="2704" height="1850" alt="Screenshot 2026-12-12 at 7 44 30 AM" src="https://github.com/user-attachments/assets/6e329b34-e8dc-430e-a576-85170df99287" />
 
 ---
 
